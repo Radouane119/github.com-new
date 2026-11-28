@@ -646,17 +646,13 @@ assert(euroJpy && euroJpy.price === 169.5, "leg-less EUR/JPY falls back to the 1
 const eurChf = await ctx.fetchLivePrice("EUR", "CHF");
 assert(eurChf && eurChf.price === 0.94, "same fallback applies to other missing legs (EUR/CHF), got " + (eurChf && eurChf.price));
 
-// refreshFxPositionPrices writes a live marker but keeps the daily vault intact.
+// Position maintenance is kept out of the high-frequency quote timer.
 vm.runInContext(
   `positions.push({ id: 99001, pair: "EUR/JPY", direction: "SELL", entry: 170, stop: 171, target: 169, openedAt: new Date(), closedAt: null, pnl: null, pnlPct: null });`,
   ctx
 );
-vm.runInContext("fxApiPrefs.enabled = true; fxApiPrefs.key = 'TPKEY';", ctx);
-const beforeSlots = vm.runInContext("Object.keys(multiScan.results).length", ctx);
-await ctx.refreshFxPositionPrices();
-const slot = vm.runInContext("multiScan.results['EUR/JPY']", ctx);
-assert(slot && Number.isFinite(slot.price) && slot.price > 0, "open EUR/JPY position gets a live price slot, got " + (slot && slot.price));
-assert(slot.priceUpdatedAt > 0, "the position slot records when it was last re-quoted");
+assert(typeof ctx.runOverviewPriceUpdate === "function" && typeof ctx.runPaperPositionCheck === "function", "overview quotes and paper-position checks use dedicated timer runners");
+assert(!ctx.updateOverviewPrices.toString().includes("updateTrailingStop(pos, price)") && !ctx.updateOverviewPrices.toString().includes("savePositions()"), "overview price polling does not mutate and persist positions on its 15-second timer");
 vm.runInContext("positions = positions.filter(p => p.id !== 99001);", ctx);
 ctx.fetchFxUsdLegSeries = realLegFn;
 ctx.fetch = () => new Promise(() => {});

@@ -218,29 +218,6 @@ async function updateLivePrice() {
   }
   const el = document.getElementById("livePrice");
   if (el) renderLivePrice(el);
-  refreshFxPositionPrices().catch(() => {});
-}
-
-// The overview scanner prices FX from daily ECB candles, which update once a
-// day, while crypto's Binance candles move all day. So an open FX position would
-// sit frozen between scans. Seed those slots from a live-capable source at most
-// every two minutes: Binance legs (free) when the pair has both, otherwise the
-// optional Twelve Data price feed.
-async function refreshFxPositionPrices() {
-  const open = positions.filter(p => !p.closedAt);
-  for (const pos of open) {
-    const [b, q] = pos.pair.split("/");
-    // Crypto is streamed over the Binance WebSocket; every fiat pair can still be
-    // marked to a live-ish price (Binance cross or the daily ECB reference), so
-    // seed them all rather than leaving non-cross pairs frozen.
-    if (nonFiat.has(b)) continue;
-    const slot = multiScan.results[pos.pair] || {};
-    if (Date.now() - (slot.priceUpdatedAt || 0) < 120000) continue;
-    const r = await fetchLivePrice(b, q).catch(() => null);
-    if (r && Number.isFinite(r.price) && r.price > 0) {
-      multiScan.results[pos.pair] = Object.assign({}, slot, { price: r.price, priceUpdatedAt: Date.now() });
-    }
-  }
 }
 
 function renderLivePrice(el) {
@@ -414,11 +391,6 @@ async function updateOverviewPrices() {
       const price = d.price;
       const pnlVal = pos.direction === "BUY" ? price - pos.entry : pos.entry - price;
       const pnlPct = pos.entry ? (pnlVal / pos.entry) * 100 : 0;
-      updateTrailingStop(pos, price);
-      savePositions();
-      const hitStop = pos.direction === "BUY" ? price <= pos.stop : price >= pos.stop;
-      const hitTarget = pos.direction === "BUY" ? price >= pos.target : price <= pos.target;
-      if (hitStop || hitTarget) { closeTrade(pos.id, price); return; }
       const pnlEl = row.querySelector(".pos-profit, .pos-loss");
       if (pnlEl) {
         pnlEl.textContent = (pnlVal >= 0 ? "+" : "") + pnlPct.toFixed(2) + "%";
@@ -426,6 +398,32 @@ async function updateOverviewPrices() {
       }
     });
   } catch (e) { console.warn("livePrice update error:", e); }
+}
+
+let overviewPriceUpdateInFlight = false;
+let paperPositionCheckInFlight = false;
+let priceLevelAlertCheckInFlight = false;
+let signalVerifyTimerInFlight = false;
+function runOverviewPriceUpdate() {
+  if (overviewPriceUpdateInFlight) return;
+  overviewPriceUpdateInFlight = true;
+  updateOverviewPrices().catch(() => {}).finally(() => { overviewPriceUpdateInFlight = false; });
+}
+function runPaperPositionCheck() {
+  if (paperPositionCheckInFlight) return;
+  paperPositionCheckInFlight = true;
+  Promise.resolve(autoCheckPaperPositions()).catch(() => {}).finally(() => { paperPositionCheckInFlight = false; });
+}
+function runPriceLevelAlertCheck() {
+  if (priceLevelAlertCheckInFlight) return;
+  priceLevelAlertCheckInFlight = true;
+  try { checkPriceLevelAlerts(); }
+  finally { priceLevelAlertCheckInFlight = false; }
+}
+function runSignalVerificationCheck() {
+  if (signalVerifyTimerInFlight || autoScan.enabled) return;
+  signalVerifyTimerInFlight = true;
+  verifySignals().catch(() => {}).finally(() => { signalVerifyTimerInFlight = false; });
 }
 
 let scanCountdown = 60;

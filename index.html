@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Pz++LKX+T+Dlzda7LX9RsliCTrq1iIiisXx632hj2hg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Dw+7amzJWJr/Dj91HTj9P+2G8pFzsL1ozzve+z2XEb8='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
@@ -5835,21 +5835,6 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     }
     const el = document.getElementById("livePrice");
     if (el) renderLivePrice(el);
-    refreshFxPositionPrices().catch(() => {
-    });
-  }
-  async function refreshFxPositionPrices() {
-    const open = positions.filter((p) => !p.closedAt);
-    for (const pos of open) {
-      const [b, q] = pos.pair.split("/");
-      if (nonFiat.has(b)) continue;
-      const slot = multiScan.results[pos.pair] || {};
-      if (Date.now() - (slot.priceUpdatedAt || 0) < 12e4) continue;
-      const r = await fetchLivePrice(b, q).catch(() => null);
-      if (r && Number.isFinite(r.price) && r.price > 0) {
-        multiScan.results[pos.pair] = Object.assign({}, slot, { price: r.price, priceUpdatedAt: Date.now() });
-      }
-    }
   }
   function renderLivePrice(el) {
     if (livePrice.price == null) {
@@ -6049,14 +6034,6 @@ This will overwrite your current strategy config and scan pairs.`)) return;
         const price = d.price;
         const pnlVal = pos.direction === "BUY" ? price - pos.entry : pos.entry - price;
         const pnlPct = pos.entry ? pnlVal / pos.entry * 100 : 0;
-        updateTrailingStop(pos, price);
-        savePositions();
-        const hitStop = pos.direction === "BUY" ? price <= pos.stop : price >= pos.stop;
-        const hitTarget = pos.direction === "BUY" ? price >= pos.target : price <= pos.target;
-        if (hitStop || hitTarget) {
-          closeTrade(pos.id, price);
-          return;
-        }
         const pnlEl = row.querySelector(".pos-profit, .pos-loss");
         if (pnlEl) {
           pnlEl.textContent = (pnlVal >= 0 ? "+" : "") + pnlPct.toFixed(2) + "%";
@@ -6066,6 +6043,43 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     } catch (e) {
       console.warn("livePrice update error:", e);
     }
+  }
+  var overviewPriceUpdateInFlight = false;
+  var paperPositionCheckInFlight = false;
+  var priceLevelAlertCheckInFlight = false;
+  var signalVerifyTimerInFlight = false;
+  function runOverviewPriceUpdate() {
+    if (overviewPriceUpdateInFlight) return;
+    overviewPriceUpdateInFlight = true;
+    updateOverviewPrices().catch(() => {
+    }).finally(() => {
+      overviewPriceUpdateInFlight = false;
+    });
+  }
+  function runPaperPositionCheck() {
+    if (paperPositionCheckInFlight) return;
+    paperPositionCheckInFlight = true;
+    Promise.resolve(autoCheckPaperPositions()).catch(() => {
+    }).finally(() => {
+      paperPositionCheckInFlight = false;
+    });
+  }
+  function runPriceLevelAlertCheck() {
+    if (priceLevelAlertCheckInFlight) return;
+    priceLevelAlertCheckInFlight = true;
+    try {
+      checkPriceLevelAlerts();
+    } finally {
+      priceLevelAlertCheckInFlight = false;
+    }
+  }
+  function runSignalVerificationCheck() {
+    if (signalVerifyTimerInFlight || autoScan.enabled) return;
+    signalVerifyTimerInFlight = true;
+    verifySignals().catch(() => {
+    }).finally(() => {
+      signalVerifyTimerInFlight = false;
+    });
   }
   var scanCountdown = 60;
   var scanCountdownId = null;
@@ -7415,19 +7429,14 @@ This will overwrite your current strategy config and scan pairs.`)) return;
   connectWS();
   loadTheme();
   fetchEconEvents();
-  setInterval(updateOverviewPrices, 15e3);
-  setInterval(checkPriceLevelAlerts, 15e3);
-  setInterval(function() {
-    refreshSessionBar();
-  }, 6e4);
+  setInterval(runOverviewPriceUpdate, 15e3);
+  setInterval(runPriceLevelAlertCheck, 15e3);
+  setInterval(refreshSessionBar, 6e4);
   if (scheduleState.enabled && webhookUrl) {
     scheduleState.intervalId = setInterval(sendScheduledReport, 6 * 60 * 60 * 1e3);
   }
-  setInterval(autoCheckPaperPositions, 3e4);
-  setInterval(() => {
-    if (!autoScan.enabled) verifySignals().catch(() => {
-    });
-  }, 6e4);
+  setInterval(runPaperPositionCheck, 3e4);
+  setInterval(runSignalVerificationCheck, 6e4);
 })();
 </script>
 </body>

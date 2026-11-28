@@ -1,4 +1,4 @@
-const CACHE = "signals-17f4d0d002f2";
+const CACHE = "signals-69d71ecf1f08";
 const ASSETS = ["./","./index.html","./manifest.json","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
