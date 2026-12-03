@@ -1,24 +1,20 @@
 function scheduleRender() {
   if (renderPending) return;
   renderPending = true;
-  // Keep the full dashboard render out of the animation-frame callback: parsing
-  // and patching the whole dashboard can exceed a frame budget on slower devices.
-  // Idle callbacks yield to painting; the timer guarantees progress in hidden
-  // tabs and browsers without requestIdleCallback.
+  // The dashboard render parses and patches a large DOM tree. Keep it out of
+  // requestAnimationFrame/requestIdleCallback: a long callback there blocks
+  // painting and produces browser violation warnings. The timer is debounced
+  // so bursts of scan progress become one render.
   let settled = false;
   let fallbackId = null;
-  let idleId = null;
   const flush = () => {
     if (settled) return;
     settled = true;
     if (fallbackId !== null) { clearTimeout(fallbackId); fallbackId = null; }
-    if (idleId !== null && typeof cancelIdleCallback === "function") cancelIdleCallback(idleId);
     renderPending = false;
     render();
   };
-  fallbackId = setTimeout(flush, 250);
-  if (typeof requestIdleCallback === "function") idleId = requestIdleCallback(flush, { timeout: 200 });
-  else requestAnimationFrame(flush);
+  fallbackId = setTimeout(flush, 180);
 }
 
 async function fetchOverviewRows(pair, tf) {

@@ -312,17 +312,16 @@ assert(exTargetFirst.result === "win" && exTargetFirst.hitIndex === 1, "a bar to
 const exPending = ctx.resolveTradeExit([{ high: 100, low: 100 }], 0, true, 98, 102);
 assert(exPending.result === "pending", "an unresolved trade stays pending");
 
-// ================= SCHEDULE RENDER IN A HIDDEN TAB =================
-// Regression: requestAnimationFrame never fires in a background tab, so the old
-// code left renderPending latched on and silently dropped every later render.
+// ================= SCHEDULE RENDER WITHOUT FRAME BLOCKING =================
+// Full dashboard patches must not run inside requestAnimationFrame or idle
+// callbacks, where a long render blocks painting.
 vm.runInContext("renderPending = false;", ctx);
-let rafCalls = 0, timerCalls = 0;
-const savedRaf = ctx.requestAnimationFrame, savedSetTimeout = ctx.setTimeout;
-ctx.requestAnimationFrame = (fn) => { rafCalls++; return 0; };
+let timerCalls = 0;
+const savedSetTimeout = ctx.setTimeout;
 ctx.setTimeout = (fn, ms) => { timerCalls++; return 0; };
 vm.runInContext("scheduleRender();", ctx);
 vm.runInContext("scheduleRender();", ctx);  // must coalesce, not queue
-assert(rafCalls === 1 && timerCalls === 1, "scheduleRender coalesces while pending (raf=" + rafCalls + " timer=" + timerCalls + ")");
+assert(timerCalls === 1, "scheduleRender coalesces while pending (timer=" + timerCalls + ")");
 // Capture the fallback callback instead of firing it inline, so the latched state
 // can be observed first. rAF stays suppressed, mimicking a hidden tab.
 let capturedFallback = null;
@@ -331,14 +330,13 @@ vm.runInContext("__renderCalls = 0; __realRender = render; render = function () 
 vm.runInContext("renderPending = false;", ctx);
 vm.runInContext("scheduleRender();", ctx);
 const latchBefore = vm.runInContext("renderPending", ctx);
-assert(typeof capturedFallback === "function", "a timer fallback is registered when rAF is pending");
+assert(typeof capturedFallback === "function", "a deferred timer is registered for the render");
 capturedFallback();  // simulate the hidden tab's timer finally firing
 const afterFallback = vm.runInContext("renderPending", ctx);
 const renderCalls = vm.runInContext("__renderCalls", ctx);
 vm.runInContext("render = __realRender;", ctx);
 assert(latchBefore === true && afterFallback === false, "the timer fallback clears renderPending so later renders are not dropped");
 assert(renderCalls >= 1, "the timer fallback actually performs the deferred render (" + renderCalls + " call)");
-ctx.requestAnimationFrame = savedRaf;
 ctx.setTimeout = savedSetTimeout;
 vm.runInContext("renderPending = false;", ctx);
 

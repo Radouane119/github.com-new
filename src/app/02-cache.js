@@ -23,6 +23,7 @@ const MARKET_TTL = {
 const marketCache = new Map();
 const marketInflight = new Map();
 const providerBreakers = Object.create(null);
+const providerNetworkBackoff = Object.create(null);
 let marketCacheIndex = null;
 let lastHttpMeta = null;
 
@@ -191,6 +192,11 @@ function marketBreakerFailure(provider) {
 
 async function httpJson(url, opts = {}) {
   const provider = opts.provider || marketProviderFromUrl(url);
+  if (providerNetworkBackoff[provider] > Date.now()) {
+    const error = new Error(`${provider} network access is temporarily unavailable.`);
+    error.circuitOpen = true;
+    throw error;
+  }
   if (marketBreakerBlocked(provider)) {
     const error = new Error(`${provider} is cooling down after repeated failures.`);
     error.circuitOpen = true;
@@ -226,7 +232,12 @@ async function httpJson(url, opts = {}) {
         await delay(400 * (attempt + 1));
         continue;
       }
-      if (outage) marketBreakerFailure(provider);
+      if (outage) {
+        marketBreakerFailure(provider);
+        // A DNS/offline failure is shared by every symbol. Stop launching one
+        // request per pair until the browser has a chance to recover.
+        if (status == null && error && error.name === "TypeError") providerNetworkBackoff[provider] = Date.now() + 30000;
+      }
       throw error;
     }
   }
@@ -270,4 +281,3 @@ async function cachedJson(url, opts = {}) {
     throw error;
   }
 }
-
