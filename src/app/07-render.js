@@ -291,8 +291,9 @@ function render() {
         ${(() => { const b = renderMlBadge(analysis); return metric(b.label, b.value); })()}
       </section>
 
-          ${state.error ? `<div class="notice error" role="alert">${escapeHtml(state.error)}</div>` : ""}
-          ${state.notice ? `<div class="notice" role="status">${escapeHtml(state.notice)}</div>` : ""}
+      ${state.error ? `<div class="notice error" role="alert">${escapeHtml(state.error)}</div>` : ""}
+      ${state.notice ? `<div class="notice" role="status">${escapeHtml(state.notice)}</div>` : ""}
+      ${renderProviderHealth()}
       ${state.source ? `<div class="source-line">Data source: ${escapeHtml(state.source)}${state.cacheLabel ? ` · cached ${escapeHtml(state.cacheLabel)}` : ""}. Signals are educational trading ideas, not financial advice.</div>` : ""}
 
       ${
@@ -479,6 +480,13 @@ function signalCopy(analysis, status) {
 
 function metric(label, value) {
   return `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`;
+}
+
+function renderProviderHealth() {
+  const providers = ["binance", "bybit"].map((provider) => marketProviderHealth(provider));
+  const cooling = providers.some((p) => p.cooling);
+  const labels = providers.map((p) => `${p.provider === "binance" ? "Binance" : "Bybit"}: ${p.cooling ? `cooldown ${Math.ceil(p.remainingMs / 1000)}s` : "online"}`).join(" · ");
+  return `<div id="providerHealth" class="provider-health ${cooling ? "cooling" : "online"}" role="status"><span class="provider-health-dot"></span><span>${cooling ? "Market data temporarily unavailable" : "Market data providers ready"}</span><small>${labels}</small>${cooling ? `<button id="retryMarketData" class="provider-retry">Retry now</button>` : ""}</div>`;
 }
 
 function level(label, value) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-MgXVZkEoTn6MxTuDWXpmXe5c3jnWPuXYV671/jzyQsI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-Sfrh4zafEiXjYqMbt1NAsdU8Sp/XRNHk+hjGFZ+xsM4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
@@ -114,6 +114,8 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .check.bad span{background:var(--sell-bg);color:var(--sell)}
 /* signal history */
 .history-section,.dashboard-section{margin-top:8px}
+.provider-health{display:flex;align-items:center;gap:7px;margin:6px 12px;padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:var(--panel-inset);font-size:.68rem;color:var(--muted)}
+.provider-health small{color:var(--muted-3);font-size:.6rem}.provider-health-dot{width:7px;height:7px;border-radius:50%;background:var(--buy);flex:0 0 auto}.provider-health.cooling{border-color:var(--sell-border);color:var(--sell)}.provider-health.cooling .provider-health-dot{background:var(--sell)}.provider-retry{margin-left:auto;background:var(--border);border:1px solid var(--border-strong);border-radius:5px;color:var(--text);padding:3px 8px;font:inherit;cursor:pointer}
 .stats-bar{display:flex;flex-wrap:wrap;gap:16px;padding:10px 16px;background:var(--panel-inset);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;font-size:.75rem}
 .stat-item{display:flex;gap:6px;align-items:baseline}
 .stat-item span{color:var(--muted-3)}
@@ -864,6 +866,21 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
     if (!breaker) return;
     breaker.failures += 1;
     if (breaker.failures >= MARKET_BREAKER_LIMIT) breaker.openUntil = Date.now() + MARKET_BREAKER_COOLDOWN;
+  }
+  function marketProviderHealth(provider) {
+    const now = Date.now();
+    const networkUntil = Math.max(globalNetworkBackoffUntil || 0, providerNetworkBackoff[provider] || 0);
+    const breaker = marketBreaker(provider);
+    const until = Math.max(networkUntil, breaker?.openUntil || 0);
+    return { provider, cooling: until > now, retryAt: until, remainingMs: Math.max(0, until - now) };
+  }
+  function retryMarketProviders() {
+    globalNetworkBackoffUntil = 0;
+    for (const provider of Object.keys(providerNetworkBackoff)) providerNetworkBackoff[provider] = 0;
+    for (const provider of Object.keys(providerBreakers)) {
+      providerBreakers[provider].failures = 0;
+      providerBreakers[provider].openUntil = 0;
+    }
   }
   async function httpJson(url, opts = {}) {
     const provider = opts.provider || marketProviderFromUrl(url);
@@ -4206,8 +4223,9 @@ Timestamp: ${(/* @__PURE__ */ new Date()).toLocaleString()}`;
     })()}
       </section>
 
-          ${state.error ? `<div class="notice error" role="alert">${escapeHtml(state.error)}</div>` : ""}
-          ${state.notice ? `<div class="notice" role="status">${escapeHtml(state.notice)}</div>` : ""}
+      ${state.error ? `<div class="notice error" role="alert">${escapeHtml(state.error)}</div>` : ""}
+      ${state.notice ? `<div class="notice" role="status">${escapeHtml(state.notice)}</div>` : ""}
+      ${renderProviderHealth()}
       ${state.source ? `<div class="source-line">Data source: ${escapeHtml(state.source)}${state.cacheLabel ? ` · cached ${escapeHtml(state.cacheLabel)}` : ""}. Signals are educational trading ideas, not financial advice.</div>` : ""}
 
       ${state.status === "ready" && analysis ? `<section class="workspace">
@@ -4558,6 +4576,12 @@ ${alerts.length > 0 ? `<section class="alerts-section"><div class="alerts-head">
   }
   function metric(label, value) {
     return `<div class="metric"><span>${label}</span><strong>${value}</strong></div>`;
+  }
+  function renderProviderHealth() {
+    const providers = ["binance", "bybit"].map((provider) => marketProviderHealth(provider));
+    const cooling = providers.some((p) => p.cooling);
+    const labels = providers.map((p) => `${p.provider === "binance" ? "Binance" : "Bybit"}: ${p.cooling ? `cooldown ${Math.ceil(p.remainingMs / 1e3)}s` : "online"}`).join(" · ");
+    return `<div id="providerHealth" class="provider-health ${cooling ? "cooling" : "online"}" role="status"><span class="provider-health-dot"></span><span>${cooling ? "Market data temporarily unavailable" : "Market data providers ready"}</span><small>${labels}</small>${cooling ? `<button id="retryMarketData" class="provider-retry">Retry now</button>` : ""}</div>`;
   }
   function level(label, value) {
     return `<div class="level"><span>${label}</span><strong>${value}</strong></div>`;
@@ -6063,6 +6087,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     updateOverviewPrices().catch(() => {
     }).finally(() => {
       overviewPriceUpdateInFlight = false;
+      if (marketProviderHealth("binance").cooling || marketProviderHealth("bybit").cooling) scheduleRender();
     });
   }
   function runPaperPositionCheck() {
@@ -6938,6 +6963,13 @@ This will overwrite your current strategy config and scan pairs.`)) return;
         document.getElementById("screenshotPanel").style.display = "none";
         const panel = document.getElementById("settingsPanel");
         if (panel) panel.style.display = panel.style.display === "none" ? "flex" : "none";
+        return;
+      }
+      if (target.id === "retryMarketData") {
+        retryMarketProviders();
+        state.notice = "Retrying market data providers…";
+        render();
+        load();
         return;
       }
       if (target.id === "screenshotToggle") {

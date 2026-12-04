@@ -403,7 +403,10 @@ let signalVerifyTimerInFlight = false;
 function runOverviewPriceUpdate() {
   if (overviewPriceUpdateInFlight) return;
   overviewPriceUpdateInFlight = true;
-  updateOverviewPrices().catch(() => {}).finally(() => { overviewPriceUpdateInFlight = false; });
+  updateOverviewPrices().catch(() => {}).finally(() => {
+    overviewPriceUpdateInFlight = false;
+    if (marketProviderHealth("binance").cooling || marketProviderHealth("bybit").cooling) scheduleRender();
+  });
 }
 function runPaperPositionCheck() {
   if (paperPositionCheckInFlight) return;

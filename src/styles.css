@@ -98,6 +98,8 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
 .check.bad span{background:var(--sell-bg);color:var(--sell)}
 /* signal history */
 .history-section,.dashboard-section{margin-top:8px}
+.provider-health{display:flex;align-items:center;gap:7px;margin:6px 12px;padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:var(--panel-inset);font-size:.68rem;color:var(--muted)}
+.provider-health small{color:var(--muted-3);font-size:.6rem}.provider-health-dot{width:7px;height:7px;border-radius:50%;background:var(--buy);flex:0 0 auto}.provider-health.cooling{border-color:var(--sell-border);color:var(--sell)}.provider-health.cooling .provider-health-dot{background:var(--sell)}.provider-retry{margin-left:auto;background:var(--border);border:1px solid var(--border-strong);border-radius:5px;color:var(--text);padding:3px 8px;font:inherit;cursor:pointer}
 .stats-bar{display:flex;flex-wrap:wrap;gap:16px;padding:10px 16px;background:var(--panel-inset);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;font-size:.75rem}
 .stat-item{display:flex;gap:6px;align-items:baseline}
 .stat-item span{color:var(--muted-3)}

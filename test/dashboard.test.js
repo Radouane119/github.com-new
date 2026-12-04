@@ -1048,6 +1048,19 @@ try {
   assert(ctx.formatCacheAge(42000) === "42s ago", "cache age under a minute is shown in seconds");
   assert(ctx.formatCacheAge(5 * 60 * 1000) === "5m ago", "cache age under an hour is shown in minutes");
   assert(ctx.formatCacheAge(2 * 60 * 60 * 1000) === "2h ago", "cache age is shown in hours");
+
+  // Provider health exposes DNS/network cooldowns and the retry action clears them.
+  const providerHealth = vm.runInContext(`(() => {
+    providerNetworkBackoff.binance = Date.now() + 12000;
+    const cooling = marketProviderHealth("binance");
+    const markup = renderProviderHealth();
+    retryMarketProviders();
+    const ready = marketProviderHealth("binance");
+    return { cooling, markup, ready };
+  })()`, ctx);
+  assert(providerHealth.cooling.cooling && providerHealth.cooling.remainingMs > 0, "provider health reports an active cooldown");
+  assert(providerHealth.markup.includes("Market data temporarily unavailable") && providerHealth.markup.includes("Retry now") && providerHealth.markup.includes("Binance"), "cooldown status includes a visible retry control");
+  assert(!providerHealth.ready.cooling, "retry clears provider cooldown state");
 } finally {
   vm.runInContext("clearMarketCache()", ctx);
   ctx.fetch = realCacheFetch;

@@ -292,6 +292,13 @@ function setupEvents() {
       if (panel) panel.style.display = panel.style.display === "none" ? "flex" : "none";
       return;
     }
+    if (target.id === "retryMarketData") {
+      retryMarketProviders();
+      state.notice = "Retrying market data providers…";
+      render();
+      load();
+      return;
+    }
     if (target.id === "screenshotToggle") {
       document.getElementById("settingsPanel").style.display = "none";
       const panel = document.getElementById("screenshotPanel");

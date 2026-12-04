@@ -191,6 +191,20 @@ function marketBreakerFailure(provider) {
   if (breaker.failures >= MARKET_BREAKER_LIMIT) breaker.openUntil = Date.now() + MARKET_BREAKER_COOLDOWN;
 }
 
+function marketProviderHealth(provider) {
+  const now = Date.now();
+  const networkUntil = Math.max(globalNetworkBackoffUntil || 0, providerNetworkBackoff[provider] || 0);
+  const breaker = marketBreaker(provider);
+  const until = Math.max(networkUntil, breaker?.openUntil || 0);
+  return { provider, cooling: until > now, retryAt: until, remainingMs: Math.max(0, until - now) };
+}
+
+function retryMarketProviders() {
+  globalNetworkBackoffUntil = 0;
+  for (const provider of Object.keys(providerNetworkBackoff)) providerNetworkBackoff[provider] = 0;
+  for (const provider of Object.keys(providerBreakers)) { providerBreakers[provider].failures = 0; providerBreakers[provider].openUntil = 0; }
+}
+
 async function httpJson(url, opts = {}) {
   const provider = opts.provider || marketProviderFromUrl(url);
   if (globalNetworkBackoffUntil > Date.now() || providerNetworkBackoff[provider] > Date.now()) {
