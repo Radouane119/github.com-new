@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-5ExfyuyhTnY7J56BlXxh9vlwFqVQ9tOxPZwsm/R6kjE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-MgXVZkEoTn6MxTuDWXpmXe5c3jnWPuXYV671/jzyQsI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
@@ -700,6 +700,7 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
   var marketInflight = /* @__PURE__ */ new Map();
   var providerBreakers = /* @__PURE__ */ Object.create(null);
   var providerNetworkBackoff = /* @__PURE__ */ Object.create(null);
+  var globalNetworkBackoffUntil = 0;
   var marketCacheIndex = null;
   var lastHttpMeta = null;
   function delay(ms) {
@@ -866,7 +867,7 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
   }
   async function httpJson(url, opts = {}) {
     const provider = opts.provider || marketProviderFromUrl(url);
-    if (providerNetworkBackoff[provider] > Date.now()) {
+    if (globalNetworkBackoffUntil > Date.now() || providerNetworkBackoff[provider] > Date.now()) {
       const error = new Error(`${provider} network access is temporarily unavailable.`);
       error.circuitOpen = true;
       throw error;
@@ -906,7 +907,10 @@ body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg)
         }
         if (outage) {
           marketBreakerFailure(provider);
-          if (status == null && error && error.name === "TypeError") providerNetworkBackoff[provider] = Date.now() + 3e4;
+          if (status == null && error && error.name === "TypeError") {
+            providerNetworkBackoff[provider] = Date.now() + 3e4;
+            globalNetworkBackoffUntil = Date.now() + 3e4;
+          }
         }
         throw error;
       }
