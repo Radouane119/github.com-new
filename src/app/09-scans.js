@@ -46,7 +46,7 @@ async function scanPairForOverview(pair, token) {
     const cfg = loadStrategyConfig();
     const rawAnalysis = rows.length >= 80 ? analyze(rows, cfg, pair, true) : null;
     const mlReliable = mlModel.trained && mlModel.nWin + mlModel.nLoss >= 30 && mlModel.nWin >= 10 && mlModel.nLoss >= 10;
-    const analysis = rawAnalysis && mlReliable && !mlFilterPass(rawAnalysis)
+    const analysis = rawAnalysis && (rawAnalysis.risk !== "Low" ? { ...rawAnalysis, direction: "WAIT", risk: "No trade" } : (mlReliable && !mlFilterPass(rawAnalysis) ? { ...rawAnalysis, direction: "WAIT", risk: "No trade (ML filter)" } : rawAnalysis))
       ? { ...rawAnalysis, direction: "WAIT", risk: "No trade (ML filter)" }
       : rawAnalysis;
     let mtfConf = 0;
@@ -589,6 +589,7 @@ async function load() {
   await checkAlerts();
   if (autoScan.enabled) updateLivePrice();
 }
+
 
 
 

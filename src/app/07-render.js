@@ -514,6 +514,9 @@ function addSignalToHistory(pair, task) {
   // Only actionable setups belong in history. WAIT means "stand aside", so
   // recording it would pad the log with non-signals and with demo-data noise.
   if (direction === "WAIT") return false;
+  // A directional bias without enough confidence or acceptable volatility is
+  // informational only and must never be counted as a trade result.
+  if (task?.risk && task.risk !== "Low") return false;
   const lastForPair = autoScan.history.find(e => e.pair === pair);
   if (lastForPair && lastForPair.direction === direction && lastForPair.result === "pending") {
     // Keep the original entry, stop, target, and creation time fixed while the
