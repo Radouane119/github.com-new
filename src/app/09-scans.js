@@ -19,7 +19,7 @@ function scheduleRender() {
 
 async function fetchOverviewRows(pair, tf) {
   const [base, quote] = pair.split("/");
-  if (nonFiat.has(base) || (binanceFiat.has(base) && quote === "USD")) {
+  if (nonFiat.has(base) || (binanceFiat.has(base) && base !== "USD" && quote === "USD")) {
     return tf && tf !== "1d" ? await fetchBinanceRows(base, quote, tf) : await fetchBinanceRows(base, quote);
   }
   if (!tf || tf === "1d") return await fetchFxRows(base, quote);
@@ -51,7 +51,7 @@ async function scanPairForOverview(pair, token) {
       : rawAnalysis;
     let mtfConf = 0;
     let a4h = null;
-    if (analysis && analysis.direction !== "WAIT" && (nonFiat.has(base) || (binanceFiat.has(base) && quote === "USD"))) {
+    if (analysis && analysis.direction !== "WAIT" && (nonFiat.has(base) || (binanceFiat.has(base) && base !== "USD" && quote === "USD"))) {
       const mtfAdj = await computeMtfAdjustment(base, quote, cfg, analysis.direction, ctxTfs);
       if (staleScan()) return;
       mtfConf = mtfAdj.score;
@@ -96,7 +96,7 @@ async function scanAllPairs() {
   multiScan.scanning = true;
   multiScan.results = {};
   render();
-  const fast = scanPairs.filter(p => nonFiat.has(p.split("/")[0]) || (binanceFiat.has(p.split("/")[0]) && p.split("/")[1] === "USD"));
+  const fast = scanPairs.filter(p => nonFiat.has(p.split("/")[0]) || (binanceFiat.has(p.split("/")[0]) && p.split("/")[0] !== "USD" && p.split("/")[1] === "USD"));
   const slow = scanPairs.filter(p => !fast.includes(p));
   const total = scanPairs.length;
   let done = 0;
@@ -138,7 +138,7 @@ async function verifyPendingSignals() {
   for (const pair of pairs) {
     const [base, quote] = pair.split("/");
     try {
-      const cryptoPair = nonFiat.has(base) || (binanceFiat.has(base) && quote === "USD");
+      const cryptoPair = nonFiat.has(base) || (binanceFiat.has(base) && base !== "USD" && quote === "USD");
       const rows = cryptoPair
         ? await fetchBinanceRows(base, quote, "1h", 1000)
         : await fetchForexRows(base, quote, "1h", true);
@@ -229,7 +229,7 @@ function renderLivePrice(el) {
 
 let ws = null;
 function connectWS() {
-  const binancePairs = scanPairs.filter(p => nonFiat.has(p.split("/")[0]) || (binanceFiat.has(p.split("/")[0]) && p.split("/")[1] === "USD"));
+  const binancePairs = scanPairs.filter(p => nonFiat.has(p.split("/")[0]) || (binanceFiat.has(p.split("/")[0]) && p.split("/")[0] !== "USD" && p.split("/")[1] === "USD"));
   if (binancePairs.length === 0) return;
   const streams = binancePairs.map(p => { const [b, q] = p.split("/"); return `${binanceSymbol(b, q).toLowerCase()}@ticker`; }).join("/");
   try {
@@ -485,7 +485,7 @@ fetchEconEvents();
 }
 
 function switchTF(tf) {
-  const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD") || fxIntradayable(state.base, state.quote);
+  const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD") || fxIntradayable(state.base, state.quote);
   if (state.timeframe === tf) return;
   state.timeframe = tf;
   if (ok) load(); else { loadDataOnly(); render(); }
@@ -504,7 +504,7 @@ async function loadDataOnly() {
   state.source = "";
   state.cacheLabel = "";
   try {
-    const canUseBinance = nonFiat.has(base) || (binanceFiat.has(base) && quote === "USD");
+    const canUseBinance = nonFiat.has(base) || (binanceFiat.has(base) && base !== "USD" && quote === "USD");
     const fxIntra = fxIntradayable(base, quote);
     let rows;
     let source;
@@ -574,11 +574,11 @@ async function load() {
   const loaded = await loadDataOnly();
   if (!loaded || loadId !== activeLoadId) return;
   const dataRequestId = activeDataRequestId;
-  const canMTF = state.status === "ready" && (nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD") || fxIntradayable(state.base, state.quote));
+  const canMTF = state.status === "ready" && (nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD") || fxIntradayable(state.base, state.quote));
   if (canMTF) {
     const tfs = mtfContextTfs(state.timeframe).filter(tf => tf !== state.timeframe);
     for (const tf of tfs) {
-      try { const rows = (nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD")) ? await fetchBinanceRows(state.base, state.quote, tf) : await fetchForexRows(state.base, state.quote, tf); if (rows.length >= 80)       state.mtf[tf] = analyze(rows, loadStrategyConfig()); } catch {}
+      try { const rows = (nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD")) ? await fetchBinanceRows(state.base, state.quote, tf) : await fetchForexRows(state.base, state.quote, tf); if (rows.length >= 80)       state.mtf[tf] = analyze(rows, loadStrategyConfig()); } catch {}
     }
   }
   if (loadId !== activeLoadId || dataRequestId !== activeDataRequestId) return;
@@ -589,6 +589,8 @@ async function load() {
   await checkAlerts();
   if (autoScan.enabled) updateLivePrice();
 }
+
+
 
 
 

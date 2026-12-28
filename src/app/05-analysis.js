@@ -195,7 +195,7 @@ async function computeCorrelationMatrix() {
   for (const pair of pairs) {
     const [base, quote] = pair.split("/");
     try {
-      const rows = (nonFiat.has(base) || (binanceFiat.has(base) && quote === "USD")) ? await fetchBinanceRows(base, quote, "1d", 90) : await fetchFxRows(base, quote);
+      const rows = (nonFiat.has(base) || (binanceFiat.has(base) && base !== "USD" && quote === "USD")) ? await fetchBinanceRows(base, quote, "1d", 90) : await fetchFxRows(base, quote);
       if (rows.length >= 30) {
         returns[pair] = rows.slice(-60).map((r, i, arr) => i > 0 ? (r.close - arr[i-1].close) / arr[i-1].close : 0).slice(1);
       }
@@ -578,4 +578,5 @@ function autoCheckPaperPositions() {
     }
   }
 }
+
 

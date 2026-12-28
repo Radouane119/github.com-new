@@ -597,9 +597,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "r" || e.key === "R") { load(); return; }
   if (e.key === "s" || e.key === "S") { toggleAutoScan(); return; }
   if (e.key === "m" || e.key === "M") { soundEnabled = !soundEnabled; const sb = document.getElementById("soundToggle"); if (sb) { sb.textContent = soundEnabled ? "\uD83D\uDD0A" : "\uD83D\uDD07"; sb.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Enable sound"); sb.setAttribute("aria-pressed", String(soundEnabled)); } playBeep(); return; }
-  if (e.key === "1") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "1d"; load(); } return; }
-  if (e.key === "4") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "4h"; load(); } return; }
-  if (e.key === "h" || e.key === "H") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "1h"; load(); } return; }
+  if (e.key === "1") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "1d"; load(); } return; }
+  if (e.key === "4") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "4h"; load(); } return; }
+  if (e.key === "h" || e.key === "H") { const ok = nonFiat.has(state.base) || (binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD") || fxIntradayable(state.base, state.quote); if (ok) { state.timeframe = "1h"; load(); } return; }
   if (e.key === "b" || e.key === "B") { if (!backtest.running) { runBacktestImpl(); } return; }
   if (e.key === "t" || e.key === "T") { darkTheme = !darkTheme; applyTheme(); saveTheme(); const tb = document.getElementById("themeToggle"); if (tb) { tb.textContent = darkTheme ? "\uD83C\uDF19" : "\u2600\uFE0F"; tb.setAttribute("aria-label", darkTheme ? "Switch to light theme" : "Switch to dark theme"); } return; }
 });
@@ -630,3 +630,4 @@ if (scheduleState.enabled && webhookUrl) { scheduleState.intervalId = setInterva
 setInterval(runPaperPositionCheck, 30000);
 // Resolve live signal outcomes even when periodic signal generation is off.
 setInterval(runSignalVerificationCheck, 60000);
+

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-SOnoXohz1zmjuX+EoNpi15UT5bvheZ9Y9XEdf6beiZg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-IxBxan4l4wrdeOmHbvvKjk7ydgLKLmwGz8uU9S4KLLs='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.binance.com https://api.bybit.com https://api.exchange.coinbase.com https://api.frankfurter.dev https://api.twelvedata.com https://cdn.jsdelivr.net https://biquote.io https://discord.com https://*.discord.com https://discordapp.com https://*.discordapp.com https://api.telegram.org wss://stream.binance.com:9443; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
@@ -3014,7 +3014,7 @@ Entry: ${entry.entry != null ? formatPrice(entry.entry, entry.pair) : "-"} | Sto
     for (const pair of pairs) {
       const [base, quote] = pair.split("/");
       try {
-        const rows = nonFiat.has(base) || binanceFiat.has(base) && quote === "USD" ? await fetchBinanceRows(base, quote, "1d", 90) : await fetchFxRows(base, quote);
+        const rows = nonFiat.has(base) || binanceFiat.has(base) && base !== "USD" && quote === "USD" ? await fetchBinanceRows(base, quote, "1d", 90) : await fetchFxRows(base, quote);
         if (rows.length >= 30) {
           returns[pair] = rows.slice(-60).map((r, i, arr) => i > 0 ? (r.close - arr[i - 1].close) / arr[i - 1].close : 0).slice(1);
         }
@@ -5647,7 +5647,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
   }
   async function fetchOverviewRows(pair, tf) {
     const [base, quote] = pair.split("/");
-    if (nonFiat.has(base) || binanceFiat.has(base) && quote === "USD") {
+    if (nonFiat.has(base) || binanceFiat.has(base) && base !== "USD" && quote === "USD") {
       return tf && tf !== "1d" ? await fetchBinanceRows(base, quote, tf) : await fetchBinanceRows(base, quote);
     }
     if (!tf || tf === "1d") return await fetchFxRows(base, quote);
@@ -5674,7 +5674,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
       const analysis = rawAnalysis && (rawAnalysis.risk !== "Low" ? { ...rawAnalysis, direction: "WAIT", risk: "No trade" } : mlReliable && !mlFilterPass(rawAnalysis) ? { ...rawAnalysis, direction: "WAIT", risk: "No trade (ML filter)" } : rawAnalysis) ? { ...rawAnalysis, direction: "WAIT", risk: "No trade (ML filter)" } : rawAnalysis;
       let mtfConf = 0;
       let a4h = null;
-      if (analysis && analysis.direction !== "WAIT" && (nonFiat.has(base) || binanceFiat.has(base) && quote === "USD")) {
+      if (analysis && analysis.direction !== "WAIT" && (nonFiat.has(base) || binanceFiat.has(base) && base !== "USD" && quote === "USD")) {
         const mtfAdj = await computeMtfAdjustment(base, quote, cfg, analysis.direction, ctxTfs);
         if (staleScan()) return;
         mtfConf = mtfAdj.score;
@@ -5739,7 +5739,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     multiScan.scanning = true;
     multiScan.results = {};
     render();
-    const fast = scanPairs.filter((p) => nonFiat.has(p.split("/")[0]) || binanceFiat.has(p.split("/")[0]) && p.split("/")[1] === "USD");
+    const fast = scanPairs.filter((p) => nonFiat.has(p.split("/")[0]) || binanceFiat.has(p.split("/")[0]) && p.split("/")[0] !== "USD" && p.split("/")[1] === "USD");
     const slow = scanPairs.filter((p) => !fast.includes(p));
     const total = scanPairs.length;
     let done = 0;
@@ -5784,7 +5784,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     for (const pair of pairs) {
       const [base, quote] = pair.split("/");
       try {
-        const cryptoPair = nonFiat.has(base) || binanceFiat.has(base) && quote === "USD";
+        const cryptoPair = nonFiat.has(base) || binanceFiat.has(base) && base !== "USD" && quote === "USD";
         const rows = cryptoPair ? await fetchBinanceRows(base, quote, "1h", 1e3) : await fetchForexRows(base, quote, "1h", true);
         const times = rows.map((row) => Date.parse(row.time || row.date)).filter(Number.isFinite).sort((a, b) => a - b);
         const gaps = times.slice(1).map((time, index) => time - times[index]).filter((gap) => gap > 0).sort((a, b) => a - b);
@@ -5887,7 +5887,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
   }
   var ws = null;
   function connectWS() {
-    const binancePairs = scanPairs.filter((p) => nonFiat.has(p.split("/")[0]) || binanceFiat.has(p.split("/")[0]) && p.split("/")[1] === "USD");
+    const binancePairs = scanPairs.filter((p) => nonFiat.has(p.split("/")[0]) || binanceFiat.has(p.split("/")[0]) && p.split("/")[0] !== "USD" && p.split("/")[1] === "USD");
     if (binancePairs.length === 0) return;
     const streams = binancePairs.map((p) => {
       const [b, q] = p.split("/");
@@ -6180,7 +6180,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     }
   }
   function switchTF(tf) {
-    const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" || fxIntradayable(state.base, state.quote);
+    const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" || fxIntradayable(state.base, state.quote);
     if (state.timeframe === tf) return;
     state.timeframe = tf;
     if (ok) load();
@@ -6202,7 +6202,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     state.source = "";
     state.cacheLabel = "";
     try {
-      const canUseBinance = nonFiat.has(base) || binanceFiat.has(base) && quote === "USD";
+      const canUseBinance = nonFiat.has(base) || binanceFiat.has(base) && base !== "USD" && quote === "USD";
       const fxIntra = fxIntradayable(base, quote);
       let rows;
       let source;
@@ -6267,12 +6267,12 @@ This will overwrite your current strategy config and scan pairs.`)) return;
     const loaded = await loadDataOnly();
     if (!loaded || loadId !== activeLoadId) return;
     const dataRequestId = activeDataRequestId;
-    const canMTF = state.status === "ready" && (nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" || fxIntradayable(state.base, state.quote));
+    const canMTF = state.status === "ready" && (nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" || fxIntradayable(state.base, state.quote));
     if (canMTF) {
       const tfs = mtfContextTfs(state.timeframe).filter((tf) => tf !== state.timeframe);
       for (const tf of tfs) {
         try {
-          const rows = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" ? await fetchBinanceRows(state.base, state.quote, tf) : await fetchForexRows(state.base, state.quote, tf);
+          const rows = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" ? await fetchBinanceRows(state.base, state.quote, tf) : await fetchForexRows(state.base, state.quote, tf);
           if (rows.length >= 80) state.mtf[tf] = analyze(rows, loadStrategyConfig());
         } catch {
         }
@@ -7413,7 +7413,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
       return;
     }
     if (e.key === "1") {
-      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" || fxIntradayable(state.base, state.quote);
+      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" || fxIntradayable(state.base, state.quote);
       if (ok) {
         state.timeframe = "1d";
         load();
@@ -7421,7 +7421,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
       return;
     }
     if (e.key === "4") {
-      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" || fxIntradayable(state.base, state.quote);
+      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" || fxIntradayable(state.base, state.quote);
       if (ok) {
         state.timeframe = "4h";
         load();
@@ -7429,7 +7429,7 @@ This will overwrite your current strategy config and scan pairs.`)) return;
       return;
     }
     if (e.key === "h" || e.key === "H") {
-      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.quote === "USD" || fxIntradayable(state.base, state.quote);
+      const ok = nonFiat.has(state.base) || binanceFiat.has(state.base) && state.base !== "USD" && state.quote === "USD" || fxIntradayable(state.base, state.quote);
       if (ok) {
         state.timeframe = "1h";
         load();
