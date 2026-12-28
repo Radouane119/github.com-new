@@ -200,7 +200,7 @@ async function runBacktestImpl() {
   backtest.progress = "";
   render();
   try {
-    const rows = await fetchBinanceRows(state.base, state.quote, "1d", 1000);
+    const rows = await fetchBinanceRows(state.base, state.quote, "1d", 500);
     if (rows.length < 120) { backtest.error = "Win Rate unavailable: not enough historical bars."; backtest.running = false; render(); return; }
     const cfg = loadStrategyConfig();
     {
@@ -249,7 +249,7 @@ async function runCompareBacktestImpl() {
   backtest.progress = "";
   render();
   try {
-    const rows = await fetchBinanceRows(state.base, state.quote, "1d", 1000);
+    const rows = await fetchBinanceRows(state.base, state.quote, "1d", 500);
     if (rows.length < 120) { backtest.comparing = false; render(); return; }
     const costCfg = loadStrategyConfig();
     const feeInput = document.getElementById("btFee");
@@ -530,4 +530,5 @@ async function runMultiPairBacktest() {
   backtest.multiRunning = false;
   render();
 }
+
 
