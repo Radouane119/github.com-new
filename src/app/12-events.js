@@ -580,8 +580,11 @@ function setupEvents() {
   });
 }
 
+let chartResizePending = false;
 const resizeObserver = new ResizeObserver(() => {
-  requestAnimationFrame(redrawChart);
+  if (chartResizePending) return;
+  chartResizePending = true;
+  setTimeout(() => { chartResizePending = false; redrawChart(); }, 120);
 });
 
 function observeChartContainer() {
