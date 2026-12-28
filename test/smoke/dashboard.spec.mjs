@@ -59,7 +59,8 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("loads, renders, and survives the core interactions", async ({ page }) => {`r`n  test.setTimeout(180_000);
+test("loads, renders, and survives the core interactions", async ({ page }) => {
+    test.setTimeout(180_000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -108,4 +109,5 @@ test("loads, renders, and survives the core interactions", async ({ page }) => {
 
   expect(pageErrors).toEqual([]);
 });
+
 
