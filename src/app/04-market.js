@@ -687,7 +687,7 @@ async function fetchBinanceRows(base, quote, interval = "1d", limitOverride) {
     // Coinbase only lists crypto products. Fiat bases such as EUR/GBP/AUD have
     // Binance USDT books but no Coinbase product (EURUSDT-USD 404s), so skip it
     // rather than issue a request that is known to fail.
-    if (nonFiat.has(base)) {
+    if (coinbaseFallbackBases.has(base)) {
       const rows = await fetchCoinbaseRows(base, quote, interval, limit);
       if (!rowsAreStale(rows, interval)) { lastCryptoSource = "Coinbase"; return rows; }
     }
@@ -783,6 +783,7 @@ async function fetchLivePrice(base, quote) {
     return null;
   }
 }
+
 
 
 
