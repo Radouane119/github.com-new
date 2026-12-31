@@ -243,7 +243,8 @@ function binanceSymbol(base, quote) {
 let lastCryptoSource = "Binance";
 
 const bybitInterval = { "1m": "1", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "4h": "240", "1d": "D" };
-const coinbaseGranularity = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400 };`r`nconst coinbaseFallbackBases = new Set(["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "LINK", "AVAX", "BCH", "XLM", "ETC", "FIL", "ATOM", "UNI", "AAVE", "MKR", "POL", "PAXG"]);
+const coinbaseGranularity = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400 };
+const coinbaseFallbackBases = new Set(["BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "LINK", "AVAX", "BCH", "XLM", "ETC", "FIL", "ATOM", "UNI", "AAVE", "MKR", "POL", "PAXG"]);
 
 function aggregateCandles(rows, interval) {
   const bucketMs = interval === "4h" ? 4 * 60 * 60 * 1000 : interval === "30m" ? 30 * 60 * 1000 : 0;
@@ -782,6 +783,7 @@ async function fetchLivePrice(base, quote) {
     return null;
   }
 }
+
 
 
 
