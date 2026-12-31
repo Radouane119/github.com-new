@@ -256,7 +256,7 @@ async function runWalkForward(candidateCfg = null) {
   wfState.error = "";
   render();
   try {
-    const rows = await fetchBinanceRows(state.base, state.quote, "1d", 1000);
+    const rows = await fetchOverviewRows(`${state.base}/${state.quote}`, "1d");
     if (rows.length < 300) { wfState.error = `Walk-forward needs at least 300 daily candles; received ${rows.length}.`; wfState.running = false; render(); return; }
     const feeInput = document.getElementById("btFee");
     const riskInput = document.getElementById("btRisk");
@@ -578,5 +578,6 @@ function autoCheckPaperPositions() {
     }
   }
 }
+
 
 

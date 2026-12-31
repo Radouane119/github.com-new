@@ -476,7 +476,7 @@ async function runMultiPairBacktest() {
     if (i % 3 === 0) { await new Promise(r => setTimeout(r, 0)); render(); }
     try {
       const [base, quote] = pair.split("/");
-      const rows = await fetchBinanceRows(base, quote, "1d", 1000);
+      const rows = await fetchOverviewRows(pair, "1d");
       if (rows.length < 120) continue;
       for (let j = 100; j < rows.length; j++) {
         const entryTime = Date.parse(rows[j].time || rows[j].date);
@@ -530,6 +530,7 @@ async function runMultiPairBacktest() {
   backtest.multiRunning = false;
   render();
 }
+
 
 
 
